@@ -29,6 +29,6 @@
 
   // Cloaking: devolve o usuário para a página legítima
   setTimeout(function () {
-    window.location.href = 'https://sandbox.datacentrics.com.br/academy/ntsec/';
+    window.location.href = 'https://';
   }, 300);
 })();
