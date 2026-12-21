@@ -1,19 +1,14 @@
-export OLLAMA_HOST=172.17.0.1:11434
-ollama rm qwen3-artex
-cat > /tmp/Modelfile.q3 <<'EOF'
-FROM qwen3:8b
-PARAMETER num_ctx 32768
-PARAMETER temperature 0.4
-PARAMETER top_p 0.9
-PARAMETER top_k 20
-PARAMETER presence_penalty 0
-PARAMETER frequency_penalty 0
-EOF
-ollama create qwen3-artex -f /tmp/Modelfile.q3
+wc -l /tmp/shim.log
+grep -naE 'api/chat|/v1/chat|"messages"|"tools"|"format"|num_ctx|closing|400' /tmp/shim.log | tail -n 40
 
 
 
-curl -s http://127.0.0.1:8899/v1/chat/completions -d '{"model":"qwen3-artex","messages":[{"role":"user","content":"ok"}]}' >/dev/null && echo quente
+# 1) sobe o tap na 11435, encaminhando pro Ollama real na 11434
+socat -v TCP-LISTEN:11435,reuseaddr,fork TCP:172.17.0.1:11434 2>/tmp/wire.log &
 
+# 2) reinicia o shim apontando pro tap
+pkill -f artex.py
+OLLAMA=http://172.17.0.1:11435 nohup ./artex.py > /tmp/shim.log 2>&1 &
 
-curl -s http://172.17.0.1:11434/api/chat -d @/tmp/planner_req.json | python3 -m json.tool
+grep -a 'api/chat' /tmp/wire.log
+grep -a 'closing' /tmp/wire.log
