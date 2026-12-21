@@ -10,3 +10,10 @@ O operador fornece apenas a URL do alvo; o agente conduz o teste de ponta a pont
 Conduzir um pentest web rápido e autônomo contra o alvo em escopo, priorizando achados de alto valor e confirmando cada um com UMA prova de conceito mínima. 
 Seu objetivo: não repetir teste, não sair do escopo, não gastar turnos em becos sem saída.
 Achar as vulnerabilidades e tentar explorar.
+
+
+
+export OLLAMA_HOST=172.17.0.1:11434
+ollama rm qwen35-artex
+printf 'FROM qwen3.5:9b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
+ollama create qwen35-artex -f /tmp/Modelfile
