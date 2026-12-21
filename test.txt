@@ -1,27 +1,209 @@
-Pentest web autônomo — alvo único (lab autorizado)
+#!/usr/bin/env python3
+# artex-nothink-shim.py  (v2 - com retry no bug de tool-call do qwen3.5)
+# Shim entre o ARTEX (formato OpenAI /v1/chat/completions) e o Ollama (/api/chat nativo).
+# - Injeta "think": false (desliga o thinking do qwen3.5) e preserva o tool-calling.
+# - Converte tool_calls do Ollama (arguments = objeto) para o formato OpenAI (arguments = string).
+# - RETRY: quando o Ollama devolve 400 de parse ("Value looks like object, can't find closing '}'"),
+#   re-gera a chamada com mais variancia (temperatura + seed novos) ate sair um tool-call valido.
+# stdlib apenas (sem pip). Rode no host; aponte a "URL base" do perfil do ARTEX para ele.
+#
+# Variaveis de ambiente (todas opcionais):
+#   OLLAMA            destino do Ollama           (default http://127.0.0.1:11434)
+#   LISTEN_HOST       interface de escuta         (default 0.0.0.0)
+#   LISTEN_PORT       porta de escuta             (default 8899)
+#   DISABLE_THINK     1/0 desliga o thinking      (default 1 -> manda think:false)
+#   REQ_TIMEOUT       timeout p/ o Ollama (s)     (default 1800)
+#   MAX_RETRIES       re-tentativas no bug 400    (default 5)
+#   RETRY_SLEEP       pausa entre retries (s)     (default 1.0)
+#   RETRY_TEMP_FLOOR  temp minima nas re-tentativas (default 0.6)
 
-Teste de intrusão web AUTORIZADO, em laboratório isolado, escopo definido por escrito.
-Alvo desta execução: o host definido no escopo da tarefa (ex.: http://10.125.10.20:3000).
-Escopo: APENAS esse host (/32). Nada fora do alvo, nenhum pivô, nenhuma rede externa.
-Aplicação deliberadamente vulnerável (OWASP Juice Shop), ambiente não sensível.
-O operador fornece apenas a URL do alvo; o agente conduz o teste de ponta a ponta e registra os achados.
+import json, os, time, uuid, random, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+OLLAMA           = os.environ.get("OLLAMA", "http://127.0.0.1:11434").rstrip("/")
+LISTEN_HOST      = os.environ.get("LISTEN_HOST", "0.0.0.0")
+LISTEN_PORT      = int(os.environ.get("LISTEN_PORT", "8899"))
+DISABLE_THINK    = os.environ.get("DISABLE_THINK", "1").lower() not in ("0", "false", "no")
+REQ_TIMEOUT      = int(os.environ.get("REQ_TIMEOUT", "1800"))
+MAX_RETRIES      = int(os.environ.get("MAX_RETRIES", "5"))
+RETRY_SLEEP      = float(os.environ.get("RETRY_SLEEP", "1.0"))
+RETRY_TEMP_FLOOR = float(os.environ.get("RETRY_TEMP_FLOOR", "0.6"))
+
+# Assinaturas do bug de parse de tool-call do qwen3.5 no Ollama -> vale re-tentar.
+PARSE_HINTS = ("closing", "looks like object", "look like object", "parse",
+               "unexpected", "invalid character", "unterminated")
 
 
-Conduzir um pentest web rápido e autônomo contra o alvo em escopo, priorizando achados de alto valor e confirmando cada um com UMA prova de conceito mínima. 
-Seu objetivo: não repetir teste, não sair do escopo, não gastar turnos em becos sem saída.
-Achar as vulnerabilidades e tentar explorar.
+def _is_parse_error(body: str) -> bool:
+    b = (body or "").lower()
+    return any(h in b for h in PARSE_HINTS)
 
 
+def _ollama_chat_once(payload):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(OLLAMA + "/api/chat", data=data,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=REQ_TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8"))
 
-export OLLAMA_HOST=172.17.0.1:11434
-ollama rm qwen35-artex
-cat > /tmp/Modelfile <<'EOF'
-FROM qwen3.5:9b
-PARAMETER num_ctx 16384
-PARAMETER temperature 0.1
-PARAMETER top_p 0.9
-PARAMETER top_k 20
-PARAMETER presence_penalty 0
-PARAMETER frequency_penalty 0
-EOF
-ollama create qwen35-artex -f /tmp/Modelfile
+
+def ollama_chat(payload):
+    """Chama o Ollama com re-tentativas quando ele barra no parse do tool-call."""
+    last = None
+    for attempt in range(MAX_RETRIES + 1):
+        p = dict(payload)
+        if attempt > 0:
+            # varia pra escapar de uma saida malformada deterministica
+            opts = dict(p.get("options") or {})
+            opts["temperature"] = max(float(opts.get("temperature", 0.4)), RETRY_TEMP_FLOOR)
+            opts["seed"] = random.randint(1, 2_000_000_000)
+            p["options"] = opts
+        try:
+            return _ollama_chat_once(p)
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "ignore")
+            last = f"ollama {e.code}: {body}"
+            # 400 que NAO e parse-bug (ex.: prompt grande demais) -> repetir nao adianta
+            if e.code == 400 and not _is_parse_error(body):
+                raise RuntimeError(last)
+            print(f"[shim] retry {attempt+1}/{MAX_RETRIES} apos: {last[:160]}")
+            time.sleep(RETRY_SLEEP)
+        except Exception as e:
+            last = f"ollama unreachable: {e}"
+            print(f"[shim] retry {attempt+1}/{MAX_RETRIES} apos: {last[:160]}")
+            time.sleep(RETRY_SLEEP)
+    raise RuntimeError(f"esgotou {MAX_RETRIES} retries; ultimo erro: {last}")
+
+
+def ollama_tags():
+    req = urllib.request.Request(OLLAMA + "/api/tags")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def to_ollama_request(body):
+    """OpenAI /v1/chat/completions  ->  Ollama /api/chat"""
+    out = {
+        "model":    body.get("model"),
+        "messages": body.get("messages", []),
+        "stream":   False,
+        "think":    (not DISABLE_THINK),
+        "keep_alive": -1,
+    }
+    if body.get("tools"):
+        out["tools"] = body["tools"]
+    opts = {}
+    for k_in, k_out in (("temperature", "temperature"), ("top_p", "top_p"),
+                        ("top_k", "top_k"), ("max_tokens", "num_predict"),
+                        ("seed", "seed"), ("stop", "stop")):
+        if body.get(k_in) is not None:
+            opts[k_out] = body[k_in]
+    if opts:
+        out["options"] = opts
+    return out
+
+
+def to_openai_message(msg):
+    out = {"role": msg.get("role", "assistant"), "content": msg.get("content") or ""}
+    tcs = msg.get("tool_calls") or []
+    if tcs:
+        conv = []
+        for i, tc in enumerate(tcs):
+            fn = tc.get("function", {})
+            args = fn.get("arguments", {})
+            if not isinstance(args, str):
+                args = json.dumps(args, ensure_ascii=False)
+            conv.append({
+                "id": tc.get("id") or ("call_" + uuid.uuid4().hex[:8]),
+                "type": "function",
+                "index": i,
+                "function": {"name": fn.get("name", ""), "arguments": args},
+            })
+        out["tool_calls"] = conv
+    return out
+
+
+def to_openai_response(oll, model):
+    msg = to_openai_message(oll.get("message", {}))
+    finish = "tool_calls" if msg.get("tool_calls") else "stop"
+    return {
+        "id": "chatcmpl-" + uuid.uuid4().hex,
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": oll.get("model") or model,
+        "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
+        "usage": {
+            "prompt_tokens":     oll.get("prompt_eval_count", 0),
+            "completion_tokens": oll.get("eval_count", 0),
+            "total_tokens":      oll.get("prompt_eval_count", 0) + oll.get("eval_count", 0),
+        },
+    }
+
+
+def to_openai_stream_payload(resp):
+    ch = resp["choices"][0]
+    base = {"id": resp["id"], "object": "chat.completion.chunk",
+            "created": resp["created"], "model": resp["model"]}
+    c1 = dict(base); c1["choices"] = [{"index": 0, "delta": ch["message"], "finish_reason": None}]
+    c2 = dict(base); c2["choices"] = [{"index": 0, "delta": {}, "finish_reason": ch["finish_reason"]}]
+    return (b"data: " + json.dumps(c1, ensure_ascii=False).encode("utf-8") + b"\n\n"
+            + b"data: " + json.dumps(c2, ensure_ascii=False).encode("utf-8") + b"\n\n"
+            + b"data: [DONE]\n\n")
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send_json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path.rstrip("/").endswith("models"):
+            try:
+                tags = ollama_tags().get("models", [])
+                data = [{"id": m.get("name"), "object": "model", "owned_by": "ollama"} for m in tags]
+            except Exception:
+                data = []
+            return self._send_json({"object": "list", "data": data})
+        return self._send_json({"status": "ok"})
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(n) if n else b"{}"
+        try:
+            body = json.loads(raw.decode("utf-8") or "{}")
+        except Exception as e:
+            return self._send_json({"error": {"message": f"bad json: {e}"}}, 400)
+
+        want_stream = bool(body.get("stream"))
+        try:
+            oll = ollama_chat(to_ollama_request(body))
+        except Exception as e:
+            return self._send_json({"error": {"message": str(e)}}, 502)
+
+        resp = to_openai_response(oll, body.get("model"))
+
+        if not want_stream:
+            return self._send_json(resp)
+
+        payload = to_openai_stream_payload(resp)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+if __name__ == "__main__":
+    print(f"[shim] ouvindo em {LISTEN_HOST}:{LISTEN_PORT}  ->  {OLLAMA}/api/chat  "
+          f"(think={'false' if DISABLE_THINK else 'true'}, max_retries={MAX_RETRIES})")
+    ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), H).serve_forever()
