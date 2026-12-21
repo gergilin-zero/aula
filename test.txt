@@ -1,0 +1,12 @@
+Pentest web autônomo — alvo único (lab autorizado)
+
+Teste de intrusão web AUTORIZADO, em laboratório isolado, escopo definido por escrito.
+Alvo desta execução: o host definido no escopo da tarefa (ex.: http://10.125.10.20:3000).
+Escopo: APENAS esse host (/32). Nada fora do alvo, nenhum pivô, nenhuma rede externa.
+Aplicação deliberadamente vulnerável (OWASP Juice Shop), ambiente não sensível.
+O operador fornece apenas a URL do alvo; o agente conduz o teste de ponta a ponta e registra os achados.
+
+
+Conduzir um pentest web rápido e autônomo contra o alvo em escopo, priorizando achados de alto valor e confirmando cada um com UMA prova de conceito mínima. 
+Seu objetivo: não repetir teste, não sair do escopo, não gastar turnos em becos sem saída.
+Achar as vulnerabilidades e tentar explorar.
