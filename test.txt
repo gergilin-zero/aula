@@ -1,22 +1,9 @@
 cd /home/garuda/ARTEX
-ls -l /home/garuda/Downloads/artex-nothink-shim.py     # confirma que o download está aqui
-pkill -f artex.py; sleep 1
-cp /home/garuda/Downloads/artex-nothink-shim.py ./artex.py
+mv artex-nothink-shim.py artex.py
 OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
-sleep 1 && cat /tmp/shim.log
+sleep 1; tail -n 20 /tmp/shim.log
+curl -s http://127.0.0.1:8899/v1/chat/completions \
+  -d '{"model":"qwen3-artex","messages":[{"role":"user","content":"ok"}]}' \
+  >/dev/null && echo quente
 
-
-curl -s http://127.0.0.1:8899/v1/chat/completions -d '{"model":"qwen3-artex","messages":[{"role":"user","content":"ok"}]}' >/dev/null && echo quente
-
-
-bash
-python3 -c "
-import json
-d=json.load(open('/tmp/shim_fail.json'))
-r=d['ollama_request']
-print('ERRO:', d['error'][:300])
-print('msgs:', len(r.get('messages',[])), '| tools:', len(r.get('tools',[])))
-for m in r.get('messages',[])[-2:]:
-    print(m.get('role'),'::', json.dumps(m, ensure_ascii=False)[:700])
-print('tools:', [t.get('function',{}).get('name') for t in r.get('tools',[])])
-"
+  ls -l /tmp/shim_fail.json && python3 -I -c "import json;d=json.load(open('/tmp/shim_fail.json'));print('ERRO:',str(d.get('error'))[:400]);r=d.get('ollama_request',{});print('keys:',list(r.keys()));print('msgs:',len(r.get('messages',[])),'tools:',len(r.get('tools',[])))"
