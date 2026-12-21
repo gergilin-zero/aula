@@ -1,5 +1,33 @@
-python3 -c "import ast; ast.parse(open('/home/garuda/ARTEX/artex.py').read()); print('sintaxe ok')"
-pkill -f 'artex.py' 2>/dev/null; sleep 1
-cd /home/garuda/ARTEX
-OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
-sleep 1 && cat /tmp/shim.log
+python3 -I - <<'PY'
+import json, urllib.request, urllib.error
+d=json.load(open('/tmp/shim_fail.json'))
+r=d['ollama_request']
+
+def post(req):
+    body=json.dumps(req).encode()
+    rq=urllib.request.Request('http://172.17.0.1:11434/api/chat',
+        data=body, headers={'Content-Type':'application/json'})
+    try:
+        resp=urllib.request.urlopen(rq, timeout=600)
+        return resp.status, resp.read()[:200]
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()[:200]
+    except Exception as e:
+        return 'ERR', str(e)[:200]
+
+base=json.loads(json.dumps(r))
+base['stream']=False
+base['options']={'num_predict':16}   # saída curta só pra testar o parse
+
+print('A as-is (args=string):', post(base))
+
+r2=json.loads(json.dumps(base))
+for m in r2.get('messages',[]):
+    for c in (m.get('tool_calls') or []):
+        fn=c.setdefault('function',{})
+        a=fn.get('arguments')
+        if isinstance(a,str):
+            try: fn['arguments']=json.loads(a)
+            except Exception: pass
+print('B args->objeto:', post(r2))
+PY
