@@ -1,2 +1,47 @@
-pkill -f 'socat.*11435' 2>/dev/null   # o tap que não é mais necessário
-jobs                                   # confere o que ainda está em background
+# 1. Pare e remova todos os contêineres, redes e volumes do projeto ARTEX
+docker compose down -v --remove-orphans
+
+# 2. (Opcional) Se você usou o instalador ou criou volumes manualmente, remova-os:
+# Cuidado: isso apagará permanentemente seus dados do ARTEX.
+docker volume rm artex_postgres_data artex_runner_data # nomes podem variar
+
+# 3. (Opcional) Remova a imagem do Ollama antiga, se existir
+docker rmi ollama/ollama
+
+
+
+# 1. Clone o repositório oficial do ARTEX
+git clone https://github.com/BaaRai/ARTEX.git
+cd ARTEX
+
+# 2. Crie seu arquivo de ambiente e defina uma senha para o banco de dados
+cp .env.example .env
+# Edite o arquivo .env e defina um valor para POSTGRES_PASSWORD (ex: POSTGRES_PASSWORD=senha_forte)
+nano .env
+
+# 3. Construa os serviços e inicie o stack (este comando é crucial e inclui os serviços de worker)
+docker compose build artex artex-runner
+docker compose --profile build-only build artex-worker artex-egress-proxy
+docker compose up -d
+
+
+docker compose logs artex | grep "Setup token"
+
+
+
+# 1. Verifique o nome da rede Docker criada pelo ARTEX (geralmente é artex_default)
+docker network ls
+
+# 2. Inicie o contêiner do Ollama na mesma rede do ARTEX
+# Se sua rede tiver outro nome, substitua 'artex_default' por ele.
+docker run -d \
+  --name ollama \
+  --network artex_default \
+  --restart unless-stopped \
+  -p 11434:11434 \
+  -v ollama_data:/root/.ollama \
+  ollama/ollama
+
+# 3. Baixe o modelo Qwen para dentro do contêiner Ollama
+# O modelo qwen2.5:7b é uma boa escolha para testes, equilibrando desempenho e recursos.
+docker exec -it ollama ollama pull qwen2.5:7b
