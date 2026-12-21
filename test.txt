@@ -14,3 +14,6 @@ ollama create qwen3-artex -f /tmp/Modelfile.q3
 
 
 curl -s http://127.0.0.1:8899/v1/chat/completions -d '{"model":"qwen3-artex","messages":[{"role":"user","content":"ok"}]}' >/dev/null && echo quente
+
+
+curl -s http://172.17.0.1:11434/api/chat -d @/tmp/planner_req.json | python3 -m json.tool
