@@ -1,5 +1,12 @@
 export OLLAMA_HOST=172.17.0.1:11434
-ollama stop qwen35-artex 2>/dev/null   # tira da RAM se ainda estiver fixado
-ollama rm qwen35-artex qwen3.5:9b
-ollama ps                               # o que está na RAM agora (ideal: só qwen3-artex)
-ollama list                             # deve sobrar qwen3-artex + qwen3:8b
+ollama rm qwen3-artex
+cat > /tmp/Modelfile.q3 <<'EOF'
+FROM qwen3:8b
+PARAMETER num_ctx 32768
+PARAMETER temperature 0.4
+PARAMETER top_p 0.9
+PARAMETER top_k 20
+PARAMETER presence_penalty 0
+PARAMETER frequency_penalty 0
+EOF
+ollama create qwen3-artex -f /tmp/Modelfile.q3
