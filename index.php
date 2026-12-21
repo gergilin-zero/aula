@@ -1,9 +1,12 @@
 #
 
+pkill -f artex.py                 # mata o shim atual (alvo errado)
+OLLAMA=http://172.17.0.1:11434 nohup ./artex.py > /tmp/shim.log 2>&1 &
+cat /tmp/shim.log    
+
 curl -s http://127.0.0.1:8899/v1/chat/completions -d @/tmp/req.json | python3 -m json.tool
 
 
-ARTEX_LLM_PRIVATE_ENDPOINTS=host.docker.internal:11434,172.17.0.1:11434,host.docker.internal:8899,172.17.0.1:8899
 #
 <!DOCTYPE html>
 <html>
