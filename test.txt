@@ -1,17 +1,5 @@
-python3 -c "import ast; ast.parse(open('artex.py').read()); print('sintaxe ok')"
-OLLAMA=http://172.17.0.1:11434 nohup ./artex.py > /tmp/shim.log 2>&1 &
-cat /tmp/shim.log
+OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
+sleep 1 && cat /tmp/shim.log
 
 
-export OLLAMA_HOST=172.17.0.1:11434
-ollama rm qwen35-artex
-cat > /tmp/Modelfile <<'EOF'
-FROM qwen3.5:9b
-PARAMETER num_ctx 16384
-PARAMETER temperature 0.4
-PARAMETER top_p 0.9
-PARAMETER top_k 20
-PARAMETER presence_penalty 0
-PARAMETER frequency_penalty 0
-EOF
-ollama create qwen35-artex -f /tmp/Modelfile
+curl -s http://127.0.0.1:8899/v1/chat/completions -d @/tmp/req.json | python3 -m json.tool | head -20
