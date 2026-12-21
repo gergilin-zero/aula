@@ -1,10 +1,21 @@
-python3 -c "
+python3 -I - <<'PY'
 import json
 d=json.load(open('/tmp/shim_fail.json'))
 r=d['ollama_request']
-print('ERRO:', d['error'][:300])
-print('msgs:', len(r.get('messages',[])), '| tools:', len(r.get('tools',[])))
-for m in r.get('messages',[])[-2:]:
-    print(m.get('role'),'::', json.dumps(m, ensure_ascii=False)[:700])
-print('tools:', [t.get('function',{}).get('name') for t in r.get('tools',[])])
-"
+print('keys:', list(r.keys()))
+print('options:', r.get('options'))
+print('format:', r.get('format'))
+print('think:', r.get('think'))
+for i,m in enumerate(r.get('messages',[])):
+    tc=m.get('tool_calls')
+    print(f'[{i}] role={m.get("role")} content_len={len(m.get("content") or "")} tool_calls={bool(tc)}')
+    for c in (tc or []):
+        fn=c.get('function',{}); args=fn.get('arguments')
+        if isinstance(args,str):
+            try: json.loads(args); ok='OK'
+            except Exception as e: ok=f'INVALID: {e}'
+            print(f'    name={fn.get("name")} args=str len={len(args)} json={ok}')
+            print('    tail:', repr(args[-150:]))
+        else:
+            print(f'    name={fn.get("name")} args={type(args).__name__} {json.dumps(args)[:150]}')
+PY
