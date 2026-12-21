@@ -1,24 +1,2 @@
-cd /home/garuda/ARTEX
-sed -n '/def _normalize_messages/,/^def [a-zA-Z]/p' artex.py
-
-def _normalize_messages(messages):
-    out = []
-    for m in messages:
-        m = dict(m)
-        tcs = m.get("tool_calls")
-        if tcs:
-            new = []
-            for c in tcs:
-                c = dict(c)
-                fn = dict(c.get("function", {}))
-                a = fn.get("arguments")
-                if isinstance(a, str):
-                    try:
-                        fn["arguments"] = json.loads(a)
-                    except Exception:
-                        fn["arguments"] = {}   # nunca reenvia JSON inválido
-                c["function"] = fn
-                new.append(c)
-            m["tool_calls"] = new
-        out.append(m)
-    return out
+pkill -f 'socat.*11435' 2>/dev/null   # o tap que não é mais necessário
+jobs                                   # confere o que ainda está em background
