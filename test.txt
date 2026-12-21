@@ -1,33 +1,5 @@
-python3 - <<'PYEOF'
-f='/home/garuda/ARTEX/artex.py'
-s=open(f).read()
-norm='''def _normalize_messages(messages):
-    out = []
-    for m in messages:
-        m = dict(m)
-        if m.get("role") == "assistant" and m.get("tool_calls"):
-            ntcs = []
-            for tc in (m.get("tool_calls") or []):
-                tc = dict(tc); fn = dict(tc.get("function", {}))
-                a = fn.get("arguments")
-                if isinstance(a, str):
-                    try:
-                        fn["arguments"] = json.loads(a) if a.strip() else {}
-                    except Exception:
-                        fn["arguments"] = {}
-                tc["function"] = fn; ntcs.append(tc)
-            m["tool_calls"] = ntcs
-        out.append(m)
-    return out
-
-def to_ollama_request(body):
-    out = {"model":body.get("model"),"messages":_normalize_messages(body.get("messages",[])),"stream":False,'''
-old='''def to_ollama_request(body):
-    out = {"model":body.get("model"),"messages":body.get("messages",[]),"stream":False,'''
-if '_normalize_messages' in s:
-    print('ja aplicado')
-elif old in s:
-    open(f,'w').write(s.replace(old,norm,1)); print('PATCH APLICADO')
-else:
-    print('NAO achei o trecho — me avisa que eu mando o arquivo completo')
-PYEOF
+python3 -c "import ast; ast.parse(open('/home/garuda/ARTEX/artex.py').read()); print('sintaxe ok')"
+pkill -f 'artex.py' 2>/dev/null; sleep 1
+cd /home/garuda/ARTEX
+OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
+sleep 1 && cat /tmp/shim.log
