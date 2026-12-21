@@ -1,5 +1,10 @@
+pkill -f artex.py; sleep 1
+cd /root/ARTEX
 OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
 sleep 1 && cat /tmp/shim.log
 
 
-curl -s http://127.0.0.1:8899/v1/chat/completions -d @/tmp/req.json | python3 -m json.tool | head -20
+curl -s http://127.0.0.1:8899/v1/chat/completions -d @/tmp/req.json >/dev/null && echo "quente"
+
+
+tail -f /tmp/shim.log
