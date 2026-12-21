@@ -1,10 +1,23 @@
-chmod +x artex-do-zero.sh
-./artex-do-zero.sh teardown   # destrutivo, pede "SIM"
-./artex-do-zero.sh ollama     # reinstala Ollama + bridge 172.17.0.1:11434 + KEEP_ALIVE=-1
-./artex-do-zero.sh model      # pull qwen2.5:14b-instruct → qwen14b-ctx + warmup
-./artex-do-zero.sh artex      # clone BaaRai/ARTEX, build 2 etapas, up, setup token
-./artex-do-zero.sh verify     # checagens + valores do perfil LLM
+cd /root/ARTEX
+docker compose down -v --remove-orphans
 
+# garante que nenhum volume artex sobrou (o down -v só mexe no projeto atual):
+docker volume ls | grep -i artex
+docker volume ls -q | grep -i artex | xargs -r docker volume rm
+
+docker compose up -d
+docker compose ps
+
+
+docker compose logs artex | grep -i "setup token"
+
+
+
+
+
+
+
+A
 
 
 #!/usr/bin/env bash
@@ -61,6 +74,10 @@ teardown(){
   if [ -d "$ARTEX_DIR" ]; then
     ( cd "$ARTEX_DIR" && docker compose down -v --remove-orphans ) || true
   fi
+
+  say "Removendo volumes órfãos do artex (o -v só pega o projeto atual; órfãos de install antigo sobram)"
+  docker volume ls | grep -i artex || echo "  (nenhum volume artex encontrado)"
+  docker volume ls -q | grep -i artex | xargs -r docker volume rm 2>/dev/null || true
 
   say "Removendo imagens do projeto artex"
   docker images --filter=reference='artex*' -q | xargs -r docker rmi -f || true
