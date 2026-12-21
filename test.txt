@@ -1,21 +1,33 @@
-python3 -I - <<'PY'
-import json
-d=json.load(open('/tmp/shim_fail.json'))
-r=d['ollama_request']
-print('keys:', list(r.keys()))
-print('options:', r.get('options'))
-print('format:', r.get('format'))
-print('think:', r.get('think'))
-for i,m in enumerate(r.get('messages',[])):
-    tc=m.get('tool_calls')
-    print(f'[{i}] role={m.get("role")} content_len={len(m.get("content") or "")} tool_calls={bool(tc)}')
-    for c in (tc or []):
-        fn=c.get('function',{}); args=fn.get('arguments')
-        if isinstance(args,str):
-            try: json.loads(args); ok='OK'
-            except Exception as e: ok=f'INVALID: {e}'
-            print(f'    name={fn.get("name")} args=str len={len(args)} json={ok}')
-            print('    tail:', repr(args[-150:]))
-        else:
-            print(f'    name={fn.get("name")} args={type(args).__name__} {json.dumps(args)[:150]}')
-PY
+python3 - <<'PYEOF'
+f='/home/garuda/ARTEX/artex.py'
+s=open(f).read()
+norm='''def _normalize_messages(messages):
+    out = []
+    for m in messages:
+        m = dict(m)
+        if m.get("role") == "assistant" and m.get("tool_calls"):
+            ntcs = []
+            for tc in (m.get("tool_calls") or []):
+                tc = dict(tc); fn = dict(tc.get("function", {}))
+                a = fn.get("arguments")
+                if isinstance(a, str):
+                    try:
+                        fn["arguments"] = json.loads(a) if a.strip() else {}
+                    except Exception:
+                        fn["arguments"] = {}
+                tc["function"] = fn; ntcs.append(tc)
+            m["tool_calls"] = ntcs
+        out.append(m)
+    return out
+
+def to_ollama_request(body):
+    out = {"model":body.get("model"),"messages":_normalize_messages(body.get("messages",[])),"stream":False,'''
+old='''def to_ollama_request(body):
+    out = {"model":body.get("model"),"messages":body.get("messages",[]),"stream":False,'''
+if '_normalize_messages' in s:
+    print('ja aplicado')
+elif old in s:
+    open(f,'w').write(s.replace(old,norm,1)); print('PATCH APLICADO')
+else:
+    print('NAO achei o trecho — me avisa que eu mando o arquivo completo')
+PYEOF
