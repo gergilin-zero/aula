@@ -1,6 +1,3 @@
-tail -f /tmp/shim.log
-
-
 python3 -c "
 import json
 d=json.load(open('/tmp/shim_fail.json'))
