@@ -1,24 +1,22 @@
-wc -c /tmp/wire.log
-grep -an '/api/chat\|/v1/chat/completions\|"messages"' /tmp/wire.log | head
-grep -an 'closing\|"error"' /tmp/wire.log
-
+cd /home/garuda/ARTEX
+ls -l /home/garuda/Downloads/artex-nothink-shim.py     # confirma que o download está aqui
 pkill -f artex.py; sleep 1
-cp ~/Downloads/artex-nothink-shim.py ./artex.py
-python3 -c "import ast; ast.parse(open('artex.py').read()); print('ok')"
+cp /home/garuda/Downloads/artex-nothink-shim.py ./artex.py
 OLLAMA=http://172.17.0.1:11434 nohup python3 artex.py > /tmp/shim.log 2>&1 &
 sleep 1 && cat /tmp/shim.log
 
 
+curl -s http://127.0.0.1:8899/v1/chat/completions -d '{"model":"qwen3-artex","messages":[{"role":"user","content":"ok"}]}' >/dev/null && echo quente
 
-export OLLAMA_HOST=172.17.0.1:11434
-ollama rm qwen3-artex
-cat > /tmp/Modelfile.q3 <<'EOF'
-FROM qwen3:8b
-PARAMETER num_ctx 16384
-PARAMETER temperature 0.4
-PARAMETER top_p 0.9
-PARAMETER top_k 20
-PARAMETER presence_penalty 0
-PARAMETER frequency_penalty 0
-EOF
-ollama create qwen3-artex -f /tmp/Modelfile.q3
+
+bash
+python3 -c "
+import json
+d=json.load(open('/tmp/shim_fail.json'))
+r=d['ollama_request']
+print('ERRO:', d['error'][:300])
+print('msgs:', len(r.get('messages',[])), '| tools:', len(r.get('tools',[])))
+for m in r.get('messages',[])[-2:]:
+    print(m.get('role'),'::', json.dumps(m, ensure_ascii=False)[:700])
+print('tools:', [t.get('function',{}).get('name') for t in r.get('tools',[])])
+"
