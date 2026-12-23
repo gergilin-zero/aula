@@ -1,6 +1,14 @@
-systemctl stop ollama
+systemctl disable --now ollama
+
+export OLLAMA_HOST=172.17.0.1:11434
+systemctl start ollama
+ollama rm muse-artex muse-glimmer-1.5:30b-q4_K
+ollama pull gpt-oss:20b
+
+
+printf 'FROM gpt-oss:20b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
+ollama create gptoss-artex -f /tmp/Modelfile
+time ollama run gptoss-artex "responda apenas: ok"
 free -h
-nproc
-lspci | grep -iE "vga|3d"
-journalctl -k --since "2 hours ago" --no-pager | grep -iE "out of memory|oom|killed process"
-journalctl -u ollama --since "2 hours ago" --no-pager | grep -iE "oom|killed|signal|error" | tail -20
+
+
