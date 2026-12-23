@@ -1,4 +1,7 @@
-grep -o -w avx2 /proc/cpuinfo | wc -l
-systemctl start ollama
-export OLLAMA_HOST=172.17.0.1:11434
-ollama run gptoss-artex --verbose "responda apenas: ok"
+lscpu | grep -iE "model name|nome do modelo"
+
+
+systemctl disable --now ollama
+
+
+
