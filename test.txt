@@ -1,11 +1,6 @@
-cd ~/artex-ruoji6 2>/dev/null || cd ~/ARTEX
-docker compose exec artex curl -m 5 http://172.17.0.1:11434/api/version
-
-
 export OLLAMA_HOST=172.17.0.1:11434
-ollama run gptoss-artex --verbose "responda apenas: ok"
-time ollama run gptoss-artex --verbose "responda apenas: ok"
-ollama ps
+ollama run gptoss-artex --verbose "Explique em 5 linhas o que é SQL injection"
 
 
-systemctl is-active firewalld ufw; docker network inspect artex-internal --format '{{(index .IPAM.Config 0).Subnet}}'
+grep -o -w avx2 /proc/cpuinfo | wc -l
+
