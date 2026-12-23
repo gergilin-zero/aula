@@ -1,4 +1,11 @@
-gptoss-artex
-http://172.17.0.1:11434/v1
+cd ~/artex-ruoji6 2>/dev/null || cd ~/ARTEX
+docker compose exec artex curl -m 5 http://172.17.0.1:11434/api/version
 
-ollama
+
+export OLLAMA_HOST=172.17.0.1:11434
+ollama run gptoss-artex --verbose "responda apenas: ok"
+time ollama run gptoss-artex --verbose "responda apenas: ok"
+ollama ps
+
+
+systemctl is-active firewalld ufw; docker network inspect artex-internal --format '{{(index .IPAM.Config 0).Subnet}}'
