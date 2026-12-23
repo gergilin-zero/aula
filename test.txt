@@ -1,6 +1,15 @@
-cd /root/ARTEX
-sleep 15
-docker compose ps
-docker compose logs artex --tail=30
+bash
+sudo pacman -Syu ollama      # com GPU NVIDIA: ollama-cuda | AMD: ollama-rocm
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+sudo tee /etc/systemd/system/ollama.service.d/override.conf >/dev/null <<'EOF'
+[Unit]
+After=docker.service
+Wants=docker.service
 
-docker compose logs artex | grep -i "setup token"
+[Service]
+Environment="OLLAMA_HOST=172.17.0.1:11434"
+Environment="OLLAMA_KEEP_ALIVE=-1"
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable ollama
+sudo systemctl restart ollama
