@@ -1,11 +1,10 @@
-mkdir -p /etc/systemd/system/ollama.service.d
-printf '[Unit]\nAfter=docker.service\nWants=docker.service\n\n[Service]\nEnvironment="OLLAMA_HOST=172.17.0.1:11434"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\n' > /etc/systemd/system/ollama.service.d/override.conf
-systemctl daemon-reload
-systemctl restart ollama
-sleep 3
+export OLLAMA_HOST=172.17.0.1:11434
+ollama pull muse-glimmer-1.5:30b-q4_K
 
 
+printf 'FROM muse-glimmer-1.5:30b-q4_K\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
+ollama create muse-artex -f /tmp/Modelfile
+time ollama run muse-artex "responda apenas: ok"
+ollama ps
 
-ip -4 addr show docker0 | grep inet
-ss -ltnp | grep 11434
-curl http://172.17.0.1:11434/api/version
+
