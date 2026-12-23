@@ -1,7 +1,18 @@
-lscpu | grep -iE "model name|nome do modelo"
+docker image rm ruoji6/artex ruoji6/artex-gateway ruoji6/artex-sandbox 2>/dev/null
+cd ~ && rm -rf ~/ARTEX
 
 
-systemctl disable --now ollama
+git clone https://github.com/BaaRai/ARTEX.git ~/artex-baarai
+cd ~/artex-baarai
+cp .env.example .env
+sed -i "s|^ARTEX_RUNNER_TOKEN=.*|ARTEX_RUNNER_TOKEN=$(openssl rand -hex 32)|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+echo "ARTEX_LLM_PRIVATE_ENDPOINTS=172.17.0.1:11434" >> .env
 
 
+docker compose build artex artex-runner
+docker compose --profile build-only build artex-worker artex-egress-proxy
+docker compose up -d
+docker compose ps
+docker compose logs artex | grep "Setup token"
 
