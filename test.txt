@@ -1,14 +1,4 @@
-systemctl disable --now ollama
+gptoss-artex
+http://172.17.0.1:11434/v1
 
-export OLLAMA_HOST=172.17.0.1:11434
-systemctl start ollama
-ollama rm muse-artex muse-glimmer-1.5:30b-q4_K
-ollama pull gpt-oss:20b
-
-
-printf 'FROM gpt-oss:20b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
-ollama create gptoss-artex -f /tmp/Modelfile
-time ollama run gptoss-artex "responda apenas: ok"
-free -h
-
-
+ollama
